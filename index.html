@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Sourcebox — Files &amp; Code Editor</title>
+    <meta
+      name="description"
+      content="Sourcebox is a focused file explorer and code editor with a GitHub Dark Dimmed look. View and edit files with no branches, pull requests, or social noise."
+    />
+    <meta name="theme-color" content="#22272e" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="application-name" content="Sourcebox" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Sourcebox" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #22272e;
+        color: #adbac7;
+      }
+      #app:empty {
+        min-height: 100vh;
+      }
+    </style>
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body data-view="loading">
+    <div
+      id="top-progress"
+      class="top-progress"
+      role="progressbar"
+      aria-label="Page loading"
+      aria-hidden="true"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      aria-valuenow="0"
+    >
+      <div class="top-progress-fill" id="top-progress-fill"></div>
+    </div>
+
+    <header class="app-header" id="app-header">
+      <div class="header-inner">
+        <button
+          type="button"
+          id="mobile-nav-trigger"
+          class="icon-btn header-action lg:hidden"
+          aria-label="Open navigation"
+          aria-controls="mobile-nav"
+          aria-expanded="false"
+        >
+          <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+
+        <a href="#/" class="brand" aria-label="Sourcebox home">
+          <svg class="size-8 shrink-0" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+            <rect width="32" height="32" rx="8" fill="#2d333b" stroke="#444c56" />
+            <path d="M12.2 10.2 7.6 16l4.6 5.8" fill="none" stroke="#539bf5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M19.8 10.2 24.4 16l-4.6 5.8" fill="none" stroke="#539bf5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M18.4 8.2 13.6 23.8" fill="none" stroke="#57ab5a" stroke-width="2.3" stroke-linecap="round" />
+          </svg>
+          <span class="brand-name">Sourcebox</span>
+        </a>
+
+        <nav class="hidden md:flex items-center gap-1 ms-3" aria-label="Primary">
+          <a href="#/" class="nav-link" data-nav-link="repos">Repositories</a>
+          <a href="#/recent" class="nav-link" data-nav-link="recent">Recent</a>
+        </nav>
+
+        <div class="flex-1 min-w-1"></div>
+
+        <button
+          type="button"
+          id="search-trigger"
+          class="search-trigger"
+          aria-label="Search repositories and files"
+          aria-keyshortcuts="Control+K Meta+K"
+        >
+          <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <span class="search-label hidden sm:inline">Search files…</span>
+          <kbd class="search-kbd hidden xl:inline-flex">Ctrl K</kbd>
+        </button>
+
+        <button
+          type="button"
+          class="header-install-btn"
+          data-install-trigger
+          aria-label="Install Sourcebox app"
+          title="Install Sourcebox as an app"
+        >
+          <svg class="size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <path d="m7 10 5 5 5-5" />
+            <path d="M12 15V3" />
+          </svg>
+          <span class="hidden lg:inline">Install app</span>
+        </button>
+
+        <a
+          href="https://github.com/ClockBlocked/sourcebox"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="icon-btn header-action hidden md:inline-flex"
+          aria-label="Sourcebox repository on GitHub"
+          title="View source on GitHub"
+        >
+          <svg class="size-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+          </svg>
+        </a>
+      </div>
+    </header>
+
+    <div id="app">
+      <div class="boot-screen" id="boot-screen" role="status" aria-live="polite">
+        <div class="boot-mark" aria-hidden="true">
+          <svg class="size-14" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+            <rect width="32" height="32" rx="8" fill="#2d333b" stroke="#444c56" />
+            <path d="M12.2 10.2 7.6 16l4.6 5.8" fill="none" stroke="#539bf5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M19.8 10.2 24.4 16l-4.6 5.8" fill="none" stroke="#539bf5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M18.4 8.2 13.6 23.8" fill="none" stroke="#57ab5a" stroke-width="2.3" stroke-linecap="round" />
+          </svg>
+        </div>
+        <p class="boot-title">Opening your workspace</p>
+        <p class="boot-subtitle">Gathering repositories and files…</p>
+        <div class="boot-skeleton" aria-hidden="true">
+          <div class="boot-skeleton-row">
+            <span class="skeleton size-10 rounded-lg"></span>
+            <span class="flex-1 space-y-2">
+              <span class="skeleton block h-3 w-1/3"></span>
+              <span class="skeleton block h-2.5 w-4/5"></span>
+            </span>
+          </div>
+          <div class="boot-skeleton-row">
+            <span class="skeleton size-10 rounded-lg"></span>
+            <span class="flex-1 space-y-2">
+              <span class="skeleton block h-3 w-1/4"></span>
+              <span class="skeleton block h-2.5 w-3/5"></span>
+            </span>
+          </div>
+          <div class="boot-skeleton-row">
+            <span class="skeleton size-10 rounded-lg"></span>
+            <span class="flex-1 space-y-2">
+              <span class="skeleton block h-3 w-2/5"></span>
+              <span class="skeleton block h-2.5 w-2/3"></span>
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <noscript>
+      <div style="padding: 2rem; text-align: center">
+        Sourcebox needs JavaScript to show and edit your files.
+      </div>
+    </noscript>
+
+    <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="false"></div>
+
+    <input
+      type="file"
+      id="upload-input"
+      class="hidden"
+      multiple
+      tabindex="-1"
+      aria-hidden="true"
+    />
+
+    <!-- Preline offcanvas: mobile primary navigation -->
+    <div
+      id="mobile-nav"
+      class="hs-overlay hs-overlay-open:translate-x-0 -translate-x-full transition-all duration-300 transform hidden fixed top-0 start-0 bottom-0 z-[95] w-[19rem] max-w-[86vw] bg-canvas border-e border-line shadow-2xl shadow-black/50 overflow-y-auto"
+      tabindex="-1"
+      aria-labelledby="mobile-nav-title"
+      data-hs-overlay-options='{"backdropClasses":"hs-overlay-backdrop transition duration fixed inset-0 bg-[#1c2128]/70 backdrop-blur-[2px]"}'
+    >
+      <div class="flex items-center justify-between h-16 px-4 border-b border-line">
+        <span class="flex items-center gap-2.5">
+          <svg class="size-8" viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+            <rect width="32" height="32" rx="8" fill="#2d333b" stroke="#444c56" />
+            <path d="M12.2 10.2 7.6 16l4.6 5.8" fill="none" stroke="#539bf5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M19.8 10.2 24.4 16l-4.6 5.8" fill="none" stroke="#539bf5" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M18.4 8.2 13.6 23.8" fill="none" stroke="#57ab5a" stroke-width="2.3" stroke-linecap="round" />
+          </svg>
+          <span id="mobile-nav-title" class="font-semibold text-fg-strong">Sourcebox</span>
+        </span>
+        <button type="button" class="icon-btn" data-hs-overlay="#mobile-nav" aria-label="Close navigation">
+          <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+      <nav class="p-3 space-y-1" aria-label="Mobile primary">
+        <a href="#/" class="drawer-link" data-nav-link="repos" data-drawer-link>
+          <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+          </svg>
+          Repositories
+        </a>
+        <a href="#/recent" class="drawer-link" data-nav-link="recent" data-drawer-link>
+          <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3.5 2" />
+          </svg>
+          Recent files
+        </a>
+        <div class="my-3 border-t border-line-muted"></div>
+        <button type="button" id="mobile-search-btn" class="drawer-link w-full">
+          <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          Search files
+          <kbd class="ms-auto search-kbd">Ctrl K</kbd>
+        </button>
+        <button type="button" class="drawer-link w-full" data-install-trigger>
+          <svg class="size-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <path d="m7 10 5 5 5-5" />
+            <path d="M12 15V3" />
+          </svg>
+          Install app
+        </button>
+        <a
+          href="https://github.com/ClockBlocked/sourcebox"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="drawer-link"
+        >
+          <svg class="size-[18px]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+          </svg>
+          Source on GitHub
+        </a>
+      </nav>
+      <div class="mx-4 mt-5 rounded-lg border border-line-muted bg-subtle/40 p-3">
+        <p class="flex gap-2.5 text-xs leading-relaxed text-fg-muted">
+          <svg class="mt-0.5 size-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="11" width="16" height="10" rx="2" />
+            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+          </svg>
+          <span>Your files stay in this browser. No account, no branches, no feed.</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- Preline offcanvas: mobile file explorer -->
+    <div
+      id="files-drawer"
+      class="hs-overlay hs-overlay-open:translate-x-0 -translate-x-full transition-all duration-300 transform hidden fixed top-0 start-0 bottom-0 z-[95] w-[20rem] max-w-[88vw] bg-canvas border-e border-line shadow-2xl shadow-black/50 flex flex-col"
+      tabindex="-1"
+      aria-labelledby="files-drawer-title"
+      data-hs-overlay-options='{"backdropClasses":"hs-overlay-backdrop transition duration fixed inset-0 bg-[#1c2128]/70 backdrop-blur-[2px]"}'
+    >
+      <div class="flex items-center justify-between h-14 px-4 border-b border-line-muted shrink-0">
+        <h2 id="files-drawer-title" class="flex items-center gap-2 text-sm font-semibold text-fg-strong">
+          <svg class="size-4 text-fg-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+          </svg>
+          Files
+          <span id="files-drawer-count" class="badge"></span>
+        </h2>
+        <button type="button" class="icon-btn" data-hs-overlay="#files-drawer" aria-label="Close files">
+          <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-3 border-b border-line-muted shrink-0">
+        <label class="sr-only" for="drawer-tree-search">Filter files</label>
+        <div class="tree-search-wrap">
+          <svg class="size-4 shrink-0 text-fg-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" />
+          </svg>
+          <input
+            id="drawer-tree-search"
+            data-tree-search
+            type="search"
+            class="tree-search-input"
+            placeholder="Filter files…"
+            autocomplete="off"
+            spellcheck="false"
+          />
+        </div>
+      </div>
+      <div id="drawer-tree" class="file-tree flex-1 overflow-y-auto py-2"></div>
+      <div class="border-t border-line-muted px-4 py-3 text-[11px] text-fg-muted shrink-0">
+        Tap a file to open it.
+      </div>
+    </div>
+
+    <!-- Preline overlay: shared form dialog -->
+    <div
+      id="form-modal"
+      class="hs-overlay hidden size-full fixed top-0 start-0 z-[100] overflow-x-hidden overflow-y-auto pointer-events-none"
+      role="dialog"
+      tabindex="-1"
+      aria-labelledby="form-modal-title"
+      data-hs-overlay-options='{"backdropClasses":"hs-overlay-backdrop transition duration fixed inset-0 bg-[#1c2128]/75 backdrop-blur-[2px]"}'
+    >
+      <div class="hs-overlay-animation-target hs-overlay-open:opacity-100 hs-overlay-open:duration-200 mt-16 sm:mt-24 opacity-0 ease-out transition-all sm:max-w-md sm:w-full m-3 sm:mx-auto">
+        <div class="pointer-events-auto rounded-xl border border-line bg-subtle shadow-2xl shadow-black/50">
+          <div class="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+            <h2 id="form-modal-title" class="text-base font-semibold text-fg-strong"></h2>
+            <button type="button" class="icon-btn -me-1.5" data-hs-overlay="#form-modal" aria-label="Close dialog">
+              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </div>
+          <div id="form-modal-body" class="px-5 py-4"></div>
+          <div class="flex items-center justify-end gap-2 rounded-b-xl border-t border-line bg-[#282e36] px-5 py-3.5">
+            <button type="button" class="btn-secondary" data-hs-overlay="#form-modal">Cancel</button>
+            <button type="submit" form="modal-form" id="form-modal-submit" class="btn-primary">Create</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Preline overlay: global search -->
+    <div
+      id="search-modal"
+      class="hs-overlay hidden size-full fixed top-0 start-0 z-[100] overflow-x-hidden overflow-y-auto pointer-events-none"
+      role="dialog"
+      tabindex="-1"
+      aria-labelledby="search-modal-title"
+      data-hs-overlay-options='{"backdropClasses":"hs-overlay-backdrop transition duration fixed inset-0 bg-[#1c2128]/75 backdrop-blur-[2px]"}'
+    >
+      <div class="hs-overlay-animation-target hs-overlay-open:opacity-100 hs-overlay-open:duration-200 mt-[10vh] opacity-0 ease-out transition-all sm:max-w-xl sm:w-full m-3 sm:mx-auto">
+        <div class="pointer-events-auto overflow-hidden rounded-xl border border-line bg-subtle shadow-2xl shadow-black/50">
+          <h2 id="search-modal-title" class="sr-only">Search repositories and files</h2>
+          <div class="flex items-center gap-3 border-b border-line px-4">
+            <svg class="size-5 shrink-0 text-fg-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
+            <label class="sr-only" for="global-search-input">Search repositories and files</label>
+            <input
+              id="global-search-input"
+              class="h-14 min-w-0 flex-1 bg-transparent text-[15px] text-fg-strong placeholder:text-fg-subtle focus:outline-none"
+              type="search"
+              placeholder="Search repositories and files…"
+              autocomplete="off"
+              autocapitalize="off"
+              spellcheck="false"
+            />
+            <button type="button" id="search-close-btn" class="search-kbd cursor-pointer hover:text-fg-strong" aria-label="Close search">
+              Esc
+            </button>
+          </div>
+          <div id="global-search-results" class="max-h-[56vh] overflow-y-auto p-2"></div>
+          <div class="hidden items-center justify-between gap-3 border-t border-line px-4 py-2.5 text-[11px] text-fg-muted sm:flex">
+            <span class="flex items-center gap-3">
+              <span><kbd class="mini-kbd">↑</kbd> <kbd class="mini-kbd">↓</kbd> to move</span>
+              <span><kbd class="mini-kbd">↵</kbd> to open</span>
+            </span>
+            <span><kbd class="mini-kbd">Esc</kbd> to close</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Preline overlay: install help -->
+    <div
+      id="install-modal"
+      class="hs-overlay hidden size-full fixed top-0 start-0 z-[100] overflow-x-hidden overflow-y-auto pointer-events-none"
+      role="dialog"
+      tabindex="-1"
+      aria-labelledby="install-modal-title"
+      data-hs-overlay-options='{"backdropClasses":"hs-overlay-backdrop transition duration fixed inset-0 bg-[#1c2128]/75 backdrop-blur-[2px]"}'
+    >
+      <div class="hs-overlay-animation-target hs-overlay-open:opacity-100 hs-overlay-open:duration-200 mt-16 sm:mt-24 opacity-0 ease-out transition-all sm:max-w-md sm:w-full m-3 sm:mx-auto">
+        <div class="pointer-events-auto rounded-xl border border-line bg-subtle shadow-2xl shadow-black/50">
+          <div class="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+            <h2 id="install-modal-title" class="flex items-center gap-2 text-base font-semibold text-fg-strong">
+              <svg class="size-5 text-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="6" y="2" width="12" height="20" rx="2" />
+                <path d="M12 18h.01" />
+              </svg>
+              Install Sourcebox
+            </h2>
+            <button type="button" class="icon-btn -me-1.5" data-hs-overlay="#install-modal" aria-label="Close install instructions">
+              <svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <path d="M6 6l12 12M18 6 6 18" />
+              </svg>
+            </button>
+          </div>
+          <div class="space-y-4 px-5 py-4 text-sm leading-relaxed text-fg">
+            <p>
+              Sourcebox is a Progressive Web App. Install it to open it in its own window and use your files
+              offline.
+            </p>
+            <div class="space-y-2.5">
+              <div class="rounded-lg border border-line-muted bg-canvas/60 p-3">
+                <p class="text-xs font-semibold uppercase tracking-wide text-fg-strong">Chrome or Edge on desktop</p>
+                <p class="mt-1 text-[13px] text-fg-muted">
+                  Click the install icon in the address bar, or open the browser menu and choose
+                  <span class="text-fg">Install Sourcebox</span>.
+                </p>
+              </div>
+              <div id="install-help-ios" class="rounded-lg border border-line-muted bg-canvas/60 p-3">
+                <p class="text-xs font-semibold uppercase tracking-wide text-fg-strong">Safari on iPhone or iPad</p>
+                <p class="mt-1 text-[13px] text-fg-muted">
+                  Tap <span class="text-fg">Share</span>, then choose <span class="text-fg">Add to Home Screen</span>.
+                </p>
+              </div>
+              <div class="rounded-lg border border-line-muted bg-canvas/60 p-3">
+                <p class="text-xs font-semibold uppercase tracking-wide text-fg-strong">Android</p>
+                <p class="mt-1 text-[13px] text-fg-muted">
+                  Open the browser menu and choose <span class="text-fg">Install app</span> or
+                  <span class="text-fg">Add to Home screen</span>.
+                </p>
+              </div>
+            </div>
+            <p id="install-help-note" class="text-xs leading-relaxed text-fg-muted"></p>
+          </div>
+          <div class="flex items-center justify-end gap-2 rounded-b-xl border-t border-line bg-[#282e36] px-5 py-3.5">
+            <button type="button" class="btn-primary" data-hs-overlay="#install-modal">Got it</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>
