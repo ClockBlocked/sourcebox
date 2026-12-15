@@ -1,0 +1,50 @@
+{
+  "id": "./",
+  "name": "Sourcebox — Files & Code Editor",
+  "short_name": "Sourcebox",
+  "description": "A focused file explorer and code editor with a GitHub Dark Dimmed look. View and edit files with no branches, pull requests, or social noise.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#22272e",
+  "theme_color": "#22272e",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["developer", "productivity"],
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Repositories",
+      "short_name": "Repositories",
+      "description": "Open your repositories",
+      "url": "./#/",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Recent files",
+      "short_name": "Recent",
+      "description": "Open your recently viewed files",
+      "url": "./#/recent",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
