@@ -1,4 +1,4 @@
-import { indentWithTab } from '@codemirror/commands';
+import { indentWithTab, redoDepth, undoDepth } from '@codemirror/commands';
 import { basicSetup } from 'codemirror';
 import { css } from '@codemirror/lang-css';
 import { html } from '@codemirror/lang-html';
@@ -6,11 +6,15 @@ import { javascript } from '@codemirror/lang-javascript';
 import { json } from '@codemirror/lang-json';
 import { markdown } from '@codemirror/lang-markdown';
 import { python } from '@codemirror/lang-python';
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
-import { EditorState } from '@codemirror/state';
-import { EditorView, keymap } from '@codemirror/view';
+import { HighlightStyle, indentUnit, syntaxHighlighting } from '@codemirror/language';
+import { closeSearchPanel, search } from '@codemirror/search';
+import { Compartment, EditorState, RangeSet, StateEffect, StateField } from '@codemirror/state';
+import {
+  Decoration, EditorView, GutterMarker, highlightWhitespace, keymap,
+  lineNumberMarkers, lineNumbers, panels,
+} from '@codemirror/view';
 import { tags as t } from '@lezer/highlight';
-import { extensionOf, getFileKind } from './utils.js';
+import { extensionOf } from './utils.js';
 
 const DIMMED = {
   canvas: '#22272e',
@@ -28,10 +32,10 @@ const DIMMED = {
 const sourceboxTheme = EditorView.theme(
   {
     '&': {
-      height: '100%',
+      minHeight: 'inherit',
       color: DIMMED.text,
       backgroundColor: DIMMED.canvas,
-      fontSize: '13px',
+      fontSize: 'var(--code-size, 13px)',
     },
     '&.cm-focused': {
       outline: 'none',
@@ -39,12 +43,12 @@ const sourceboxTheme = EditorView.theme(
     '.cm-scroller': {
       fontFamily:
         'ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
-      lineHeight: '1.7',
+      lineHeight: '1.55',
       overflow: 'auto',
     },
     '.cm-content': {
       caretColor: DIMMED.blue,
-      padding: '14px 0 28px',
+      padding: '10px 0 18px',
     },
     '.cm-line': {
       padding: '0 16px 0 6px',
@@ -53,10 +57,12 @@ const sourceboxTheme = EditorView.theme(
       backgroundColor: DIMMED.canvas,
       color: DIMMED.subtleText,
       border: 'none',
-      paddingLeft: '10px',
+      paddingLeft: '4px',
     },
     '.cm-lineNumbers .cm-gutterElement': {
-      padding: '0 12px 0 10px',
+      padding: '0 10px',
+      cursor: 'pointer',
+      color: '#8b98a5',
       minWidth: '46px',
     },
     '.cm-foldGutter .cm-gutterElement': {
@@ -170,16 +176,24 @@ const sourceboxTheme = EditorView.theme(
     '.cm-tab': {
       opacity: '0.7',
     },
-    '.cm-read-mode .cm-activeLine, .cm-read-mode .cm-activeLineGutter': {
+    '&.cm-read-mode .cm-activeLine, &.cm-read-mode .cm-activeLineGutter': {
       backgroundColor: 'transparent',
     },
-    '.cm-read-mode .cm-activeLineGutter': {
-      color: DIMMED.subtleText,
+    '.cm-lineNumbers .cm-gutterElement:hover': {
+      color: DIMMED.textStrong,
+      textDecoration: 'underline',
     },
-    '.cm-read-mode .cm-cursor, .cm-read-mode .cm-dropCursor': {
+    '& .cm-line.sb-highlight, & .cm-lineNumbers .sb-highlight': {
+      backgroundColor: 'rgba(198, 144, 38, 0.20)',
+      boxShadow: 'inset 0 1px rgba(198, 144, 38, 0.12)',
+    },
+    '.cm-lineNumbers .sb-highlight': {
+      color: '#eac55f',
+    },
+    '&.cm-read-mode .cm-cursor, &.cm-read-mode .cm-dropCursor': {
       display: 'none',
     },
-    '.cm-edit-mode .cm-content': {
+    '&.cm-edit-mode .cm-content': {
       cursor: 'text',
     },
   },
@@ -190,8 +204,7 @@ const sourceboxTheme = EditorView.theme(
 const sourceboxHighlight = HighlightStyle.define([
   {
     tag: [t.comment, t.lineComment, t.blockComment, t.docComment],
-    color: '#768390',
-    fontStyle: 'italic',
+    color: '#8b98a5',
   },
   {
     tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.operatorKeyword, t.definitionKeyword, t.self],
@@ -223,7 +236,7 @@ const sourceboxHighlight = HighlightStyle.define([
   { tag: [t.variableName, t.definition(t.variableName)], color: '#adbac7' },
   {
     tag: [t.operator, t.punctuation, t.separator, t.bracket, t.derefOperator],
-    color: '#768390',
+    color: DIMMED.text,
   },
   { tag: [t.meta, t.processingInstruction], color: '#768390' },
   { tag: t.heading, color: '#6cb6ff', fontWeight: '600' },
@@ -273,37 +286,110 @@ function languageExtension(filePath) {
   }
 }
 
-export function languageLabelForPath(filePath) {
-  return getFileKind(filePath).label;
+
+const highlight = StateEffect.define();
+const markedLine = Decoration.line({ class: 'sb-highlight' });
+const markedNumber = new class extends GutterMarker {
+  elementClass = 'sb-highlight';
+}();
+
+const lineRange = StateField.define({
+  create: () => null,
+  update(previous, transaction) {
+    const change = transaction.effects.find((effect) => effect.is(highlight));
+    if (!change) return transaction.docChanged || transaction.selection ? null : previous;
+    if (!change.value) return null;
+    const lines = [];
+    const numbers = [];
+    for (let i = change.value.from; i <= change.value.to; i++) {
+      const pos = transaction.newDoc.line(i).from;
+      lines.push(markedLine.range(pos));
+      numbers.push(markedNumber.range(pos));
+    }
+    return {
+      range: change.value,
+      lines: Decoration.set(lines),
+      numbers: RangeSet.of(numbers),
+    };
+  },
+  provide: (field) => [
+    EditorView.decorations.from(field, (value) => value?.lines ?? Decoration.none),
+    lineNumberMarkers.from(field, (value) => value?.numbers ?? RangeSet.empty),
+  ],
+});
+
+function settings(prefs) {
+  return [
+    EditorState.tabSize.of(prefs.width),
+    indentUnit.of(prefs.indent === 'Tabs' ? '\t' : ' '.repeat(prefs.width)),
+    prefs.wrap ? EditorView.lineWrapping : [],
+    prefs.whitespace ? highlightWhitespace() : [],
+  ];
+}
+
+function access(editable, filePath) {
+  return [
+    EditorView.editorAttributes.of({ class: editable ? 'cm-edit-mode' : 'cm-read-mode' }),
+    EditorState.readOnly.of(!editable),
+    editable ? [] : EditorState.changeFilter.of(() => false),
+    EditorView.editable.of(editable),
+    EditorView.contentAttributes.of({
+      'aria-label': editable ? `${filePath} code editor` : `${filePath} read-only code view`,
+      'aria-readonly': String(!editable),
+      tabindex: '0',
+      spellcheck: 'false',
+      autocapitalize: 'off',
+      autocorrect: 'off',
+    }),
+  ];
 }
 
 function cursorDetails(state) {
-  const head = state.selection.main.head;
+  const { head, from, to } = state.selection.main;
   const line = state.doc.lineAt(head);
   return {
     line: line.number,
     col: head - line.from + 1,
-    lines: state.doc.lines,
-    selected: state.selection.main.to - state.selection.main.from,
+    selected: to - from,
+    range: state.field(lineRange)?.range,
+    canUndo: undoDepth(state) > 0,
+    canRedo: redoDepth(state) > 0,
   };
 }
 
-/**
- * Mounts one CodeMirror view for either read-only viewing or editing.
- * The caller owns teardown through the returned controller.
- */
 export function createCodeView({
-  host,
-  content,
-  filePath,
-  mode,
-  onChange,
-  onSave,
-  onCursor,
+  host, toolbar, content, filePath, mode, prefs, onChange, onSave, onCursor,
 }) {
   const editable = mode === 'edit';
-  host.innerHTML = '';
+  const config = new Compartment();
+  const permission = new Compartment();
+  const eol = content.match(/\r\n?|\n/)?.[0] ?? '\n';
+  const text = (doc) => doc.sliceString(0, doc.length, eol);
 
+  function mark(range, scroll = false) {
+    const effects = [highlight.of(range)];
+    const spec = { effects };
+    if (range) {
+      const pos = view.state.doc.line(range.from).from;
+      spec.selection = { anchor: pos };
+      if (scroll) effects.push(EditorView.scrollIntoView(pos, { y: 'center' }));
+    }
+    view.dispatch(spec);
+  }
+
+  function gutterClick(target, block, event) {
+    const anchor = target.state.field(lineRange)?.range.anchor;
+    const line = target.state.doc.lineAt(block.from).number;
+    const start = event.shiftKey && anchor ? anchor : line;
+    mark({ anchor: start, from: Math.min(start, line), to: Math.max(start, line) });
+    return true;
+  }
+
+  function display(next) {
+    host.classList.toggle('hide-numbers', !next.numbers);
+  }
+
+  display(prefs);
   const state = EditorState.create({
     doc: content,
     extensions: [
@@ -311,58 +397,54 @@ export function createCodeView({
       sourceboxTheme,
       syntaxHighlighting(sourceboxHighlight),
       languageExtension(filePath),
-      EditorView.lineWrapping,
-      EditorView.editorAttributes.of({ class: editable ? 'cm-edit-mode' : 'cm-read-mode' }),
-      EditorState.readOnly.of(!editable),
-      EditorView.editable.of(editable),
-      EditorView.contentAttributes.of({
-        'aria-label': editable
-          ? `${filePath} code editor`
-          : `${filePath} read-only code view`,
-        spellcheck: 'false',
-        autocapitalize: 'off',
-        autocorrect: 'off',
-      }),
+      config.of(settings(prefs)),
+      permission.of(access(editable, filePath)),
+      search({ top: true }),
+      panels({ topContainer: toolbar.querySelector('[data-search-panel]') }),
+      EditorView.scrollMargins.of(() => ({
+        top: parseFloat(getComputedStyle(toolbar).top) + toolbar.offsetHeight,
+        bottom: 34,
+      })),
+      lineRange,
+      lineNumbers({ domEventHandlers: {
+        mousedown: () => true,
+        click: gutterClick,
+      } }),
       EditorView.updateListener.of((update) => {
-        if (update.docChanged && editable) {
-          onChange?.(update.state.doc.toString());
-        }
-        if (update.docChanged || update.selectionSet) {
-          onCursor?.(cursorDetails(update.state));
+        if (update.docChanged && editable) onChange(text(update.state.doc));
+        if (update.docChanged || update.selectionSet ||
+            update.startState.field(lineRange) !== update.state.field(lineRange)) {
+          onCursor(cursorDetails(update.state));
         }
       }),
-      ...(editable
-        ? [
-            keymap.of([
-              indentWithTab,
-              {
-                key: 'Mod-s',
-                preventDefault: true,
-                run: () => {
-                  onSave?.();
-                  return true;
-                },
-              },
-            ]),
-          ]
-        : []),
+      ...(editable ? [keymap.of([
+        indentWithTab,
+        { key: 'Mod-s', preventDefault: true, run: () => { onSave(); return true; } },
+      ])] : []),
     ],
   });
 
   const view = new EditorView({ state, parent: host });
-  onCursor?.(cursorDetails(view.state));
+  onCursor(cursorDetails(view.state));
 
   return {
     view,
-    editable,
-    getText() {
-      return view.state.doc.toString();
+    mark,
+    getText: () => text(view.state.doc),
+    getRange: () => view.state.field(lineRange)?.range,
+    configure(next) {
+      display(next);
+      view.dispatch({ effects: config.reconfigure(settings(next)) });
+      view.requestMeasure();
     },
-    focus() {
-      if (editable) view.focus();
+    preview(enabled) {
+      closeSearchPanel(view);
+      if (editable) view.dispatch({
+        effects: permission.reconfigure(access(!enabled, filePath)),
+      });
+      view.requestMeasure();
     },
-    destroy() {
-      view.destroy();
-    },
+    focus: () => view.focus(),
+    destroy: () => view.destroy(),
   };
 }

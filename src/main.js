@@ -61,7 +61,7 @@ function normalizeHash(hash) {
 
 function parseHash(hash) {
   const raw = normalizeHash(hash).slice(1);
-  const [pathPart] = raw.split('?');
+  const [pathPart, params] = raw.split('?');
   const segments = pathPart.split('/').filter(Boolean);
 
   if (!segments.length) return { name: 'dashboard' };
@@ -94,7 +94,8 @@ function parseHash(hash) {
       const filePath = decodePath(segments.slice(3).join('/'));
 
       if (filePath && repo.files[filePath]) {
-        return { name: 'workspace', repoId, mode, path: filePath };
+        const lines = new URLSearchParams(params).get('lines');
+        return { name: 'workspace', repoId, mode, path: filePath, lines };
       }
 
       const first = defaultFile(repo);
@@ -202,6 +203,7 @@ function renderRoute(route) {
         repoId: route.repoId,
         mode: route.mode,
         path: route.path,
+        lines: route.lines,
         navigate,
       });
       currentRoute = route;
@@ -253,7 +255,15 @@ async function handleRouteChange() {
     route.name === 'workspace' &&
     route.repoId === activeWorkspace.repoId;
 
-  activeWorkspace?.flushDraft?.();
+  function canLeave() {
+    if (!activeWorkspace || activeWorkspace.flushDraft()) return true;
+    activeWorkspace.hideSpinner();
+    const { repoId, mode, path } = previousRoute;
+    window.history.replaceState(null, '', hashForFile(repoId, mode, path));
+    return false;
+  }
+
+  if (!canLeave()) return;
 
   if (hasWorkspaceContext) {
     const run = progress.start(duration);
@@ -275,6 +285,10 @@ async function handleRouteChange() {
     await wait(duration);
     if (seq !== navSeq) return;
 
+    if (!canLeave()) {
+      progress.finish(run);
+      return;
+    }
     activeWorkspace.setRoute(route);
     activeWorkspace.hideSpinner();
     progress.finish(run);
@@ -291,6 +305,10 @@ async function handleRouteChange() {
   await wait(duration);
   if (seq !== navSeq) return;
 
+  if (!canLeave()) {
+    progress.finish(run);
+    return;
+  }
   if (workspace) {
     workspace.destroy();
     workspace = null;

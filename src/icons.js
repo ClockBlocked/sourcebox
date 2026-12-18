@@ -1,5 +1,17 @@
 // Small, dependency-free stroke icons. Paths follow the Lucide icon set (ISC).
 const STROKE_ICONS = {
+  code: '<path d="m8 6-6 6 6 6m8-12 6 6-6 6"/>',
+  outline: '<path d="M10 5h11M10 12h11M10 19h11"/><rect x="3" y="3.5" width="3" height="3" rx=".5"/><rect x="3" y="10.5" width="3" height="3" rx=".5"/><rect x="3" y="17.5" width="3" height="3" rx=".5"/>',
+  sidebar: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/>',
+  settings: '<path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71m2.25 5.82a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  undo: '<path d="m9 14-6-6 6-6M3 8h11a7 7 0 0 1 0 14h-3"/>',
+  redo: '<path d="m15 14 6-6-6-6m6 6H10a7 7 0 0 0 0 14h3"/>',
+  focus: '<path d="M9 3H4a1 1 0 0 0-1 1v5m12-6h5a1 1 0 0 1 1 1v5M3 15v5a1 1 0 0 0 1 1h5m12-6v5a1 1 0 0 1-1 1h-5"/>',
+  minimize: '<path d="M3 9h6V3m6 0v6h6M9 21v-6H3m18 0h-6v6"/>',
+  sort: '<path d="M7 4v16m-4-4 4 4 4-4m2-11h8m-8 5h6m-6 5h4"/>',
+  trim: '<path d="M4 5h16M4 11h9M4 17h6m5-2 6 6m-6 0 6-6"/>',
+  up: '<path d="M12 20V4M5 11l7-7 7 7"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
   menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
   x: '<path d="M6 6l12 12M18 6 6 18"/>',

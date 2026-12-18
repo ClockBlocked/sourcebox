@@ -1,4 +1,4 @@
-import { createCodeView, languageLabelForPath } from './editor.js';
+import { createFilePanel } from './filePanel.js';
 import { fileIcon, icon } from './icons.js';
 import {
   createFile,
@@ -29,7 +29,6 @@ import {
 import {
   baseName,
   copyToClipboard,
-  countLines,
   downloadTextFile,
   encodePath,
   escapeHtml,
@@ -139,7 +138,7 @@ function buildTree(repo) {
   return finalize(rootNode);
 }
 
-export function createWorkspace({ container, repoId, mode: initialMode, path: initialPath, navigate }) {
+export function createWorkspace({ container, repoId, mode: initialMode, path: initialPath, lines, navigate }) {
   const repo = getRepo(repoId);
   if (!repo) throw new Error(`Unknown repository: ${repoId}`);
 
@@ -297,6 +296,25 @@ export function createWorkspace({ container, repoId, mode: initialMode, path: in
     }
   }
 
+  function revealFolder(path) {
+    treeQuery = '';
+    syncSearchInputs();
+    expandPath(path);
+    updateTree();
+    const mobile = matchMedia('(max-width: 1023px)').matches;
+    const tree = mobile ? drawerTree : root.querySelector('#file-tree');
+    if (!tree) return;
+    if (mobile) showOverlay('files-drawer');
+    const target = path
+      ? [...tree.querySelectorAll('.tree-main')].find((button) => button.dataset.folder === path)
+      : mobile ? drawerSearch : root.querySelector('#sidebar-tree-search');
+    if (!target) return;
+    target.focus({ preventScroll: true });
+    tree.scrollTop = path
+      ? tree.scrollTop + target.getBoundingClientRect().top - tree.getBoundingClientRect().top - 5
+      : 0;
+  }
+
   function collapseRemovedFolder(folderPath) {
     const prefix = `${folderPath}/`;
     expanded = new Set(
@@ -311,32 +329,14 @@ export function createWorkspace({ container, repoId, mode: initialMode, path: in
     return `
       <header class="repo-header">
         <div class="repo-header-inner">
-          <nav class="repo-breadcrumb" aria-label="Breadcrumb">
-            <a href="#/">Repositories</a>
-            ${icon('chevronRight', 'size-3')}
-            <span>${escapeHtml(repo.owner || 'local')}</span>
-            ${icon('chevronRight', 'size-3')}
-            <span class="text-fg">${escapeHtml(repo.name)}</span>
-          </nav>
-          <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="repo-tile size-8 rounded-lg">${icon('book', 'size-4')}</span>
-                <h1 class="break-words text-[17px] font-semibold tracking-tight text-fg-strong sm:text-[19px]">
-                  ${escapeHtml(repo.name)}
-                </h1>
-                <span class="badge">Local</span>
-              </div>
-              <p class="mt-1.5 line-clamp-2 max-w-3xl text-[12.5px] leading-relaxed text-fg-muted sm:line-clamp-none">
-                ${escapeHtml(description)}
-              </p>
-              <div class="repo-meta mt-2">
-                <span><span class="lang-dot" id="repo-meta-dot"></span><span id="repo-meta-lang"></span></span>
-                <span>${icon('file', 'size-3.5')} <span id="repo-meta-files"></span></span>
-                <span class="hidden sm:inline-flex">${icon('terminal', 'size-3.5')} <span id="repo-meta-lines"></span></span>
-                <span>${icon('clock', 'size-3.5')} Updated <span id="repo-meta-updated"></span></span>
-              </div>
-            </div>
+          <div class="repo-heading">
+            <nav class="repo-breadcrumb" aria-label="Breadcrumb">
+              <a href="#/" aria-label="Repositories" title="Repositories">${icon('book', 'size-4')}</a>
+              <span class="repo-owner">${escapeHtml(repo.owner || 'local')}</span>
+              <span aria-hidden="true">/</span>
+              <h1>${escapeHtml(repo.name)}</h1>
+              <span class="badge">Local</span>
+            </nav>
             <div class="flex shrink-0 items-center gap-2">
               <div id="repo-add-dropdown" class="hs-dropdown relative inline-flex [--placement:bottom-right]">
                 <button
@@ -366,6 +366,15 @@ export function createWorkspace({ container, repoId, mode: initialMode, path: in
                   </button>
                 </div>
               </div>
+            </div>
+          </div>
+          <div class="repo-details">
+            <p title="${escapeHtml(description)}">${escapeHtml(description)}</p>
+            <div class="repo-meta">
+              <span><span class="lang-dot" id="repo-meta-dot"></span><span id="repo-meta-lang"></span></span>
+              <span>${icon('file', 'size-3.5')} <span id="repo-meta-files"></span></span>
+              <span class="hidden sm:inline-flex">${icon('terminal', 'size-3.5')} <span id="repo-meta-lines"></span></span>
+              <span>${icon('clock', 'size-3.5')} Updated <span id="repo-meta-updated"></span></span>
             </div>
           </div>
         </div>
@@ -429,126 +438,7 @@ export function createWorkspace({ container, repoId, mode: initialMode, path: in
     `;
   }
 
-  function saveStatusHtml() {
-    if (mode !== 'edit') {
-      return `${icon('lock', 'size-3')} <span>Read-only</span>`;
-    }
-    return `<span class="text-success">${icon('check', 'size-3.5')}</span><span>Saved locally</span>`;
-  }
-
-  function moreMenuHtml() {
-    return `
-      <div class="hs-dropdown relative inline-flex [--placement:bottom-right]">
-        <button
-          type="button"
-          id="file-menu-btn"
-          class="hs-dropdown-toggle icon-btn icon-btn-sm"
-          aria-haspopup="menu"
-          aria-expanded="false"
-          aria-label="File actions"
-        >${icon('moreHorizontal', 'size-4')}</button>
-        <div
-          class="hs-dropdown-menu hs-dropdown-open:opacity-100 hidden opacity-0 z-30 mt-1 w-44 rounded-lg border border-line bg-subtle p-1 shadow-pop transition-[opacity,margin] duration-100"
-          role="menu"
-          aria-orientation="vertical"
-          aria-labelledby="file-menu-btn"
-        >
-          <button type="button" role="menuitem" class="dropdown-item" data-action="rename-file">
-            ${icon('pencil', 'size-4')} Rename…
-          </button>
-          <button type="button" role="menuitem" class="dropdown-item" data-action="duplicate-file">
-            ${icon('copyPlus', 'size-4')} Duplicate
-          </button>
-          <button type="button" role="menuitem" class="dropdown-item" data-action="download-file">
-            ${icon('download', 'size-4')} Download
-          </button>
-          <div class="dropdown-divider"></div>
-          <button type="button" role="menuitem" class="dropdown-item dropdown-item-danger" data-action="delete-file">
-            ${icon('trash', 'size-4')} Delete…
-          </button>
-        </div>
-      </div>
-    `;
-  }
-
-  function stageHtml() {
-    const file = repo.files[filePath];
-    if (!file) return emptyStageHtml();
-
-    const kind = getKindFromPath(filePath);
-    const dir = parentPath(filePath);
-    const name = baseName(filePath);
-    const languageLabel = languageLabelForPath(filePath);
-    const lineCount = countLines(file.content);
-    const viewActive = mode === 'view';
-    const editActive = mode === 'edit';
-
-    return `
-      <div class="code-stage" data-mode="${mode}">
-        <div class="code-toolbar">
-          <div class="file-crumb">
-            <span style="color:${kind.color}" class="inline-flex shrink-0">${fileIcon(filePath, kind.id, 'size-4')}</span>
-            ${dir ? `<span class="file-crumb-dir">${escapeHtml(dir)}/</span>` : ''}
-            <span class="file-crumb-name">${escapeHtml(name)}</span>
-            <span class="badge ${editActive ? 'badge-success' : 'badge-accent'}">${editActive ? 'Editing' : 'Viewing'}</span>
-          </div>
-
-          <div class="file-actions">
-            ${
-              viewActive
-                ? `<button type="button" class="btn-secondary btn-sm" data-action="copy-file" aria-label="Copy file contents">
-                    ${icon('copy', 'size-4')} <span class="hidden sm:inline">Copy</span>
-                  </button>`
-                : `<button type="button" class="btn-primary btn-sm" id="save-file-btn" data-action="save-file" disabled>
-                    ${icon('check', 'size-4')} <span>Saved</span>
-                  </button>`
-            }
-            ${moreMenuHtml()}
-            <div class="mode-switch" role="tablist" aria-label="File mode">
-              <a
-                href="${fileHref(repo.id, 'view', filePath)}"
-                class="mode-btn${viewActive ? ' is-active' : ''}"
-                role="tab"
-                data-mode-link="view"
-                aria-selected="${viewActive}"
-                ${viewActive ? 'aria-current="page"' : ''}
-                title="View file (read-only)"
-              >${icon('eye', 'size-3.5')} View</a>
-              <a
-                href="${fileHref(repo.id, 'edit', filePath)}"
-                class="mode-btn${editActive ? ' is-active' : ''}"
-                role="tab"
-                data-mode-link="edit"
-                aria-selected="${editActive}"
-                ${editActive ? 'aria-current="page"' : ''}
-                title="Edit file"
-              >${icon('pencil', 'size-3.5')} Edit</a>
-            </div>
-          </div>
-        </div>
-
-        <div class="editor-host-wrap">
-          <div id="editor-host" class="editor-host"></div>
-        </div>
-
-        <div class="code-statusbar">
-          <div class="status-group">
-            <span class="status-item" id="save-status">${saveStatusHtml()}</span>
-            <span class="status-item desktop-only">${escapeHtml(languageLabel)}</span>
-          </div>
-          <div class="status-group">
-            <span class="status-item desktop-only">Spaces: 2</span>
-            <span class="status-item desktop-only">UTF-8</span>
-            <span class="status-item" id="status-cursor">${
-              editActive ? 'Ln 1, Col 1' : `${lineCount} ${lineCount === 1 ? 'line' : 'lines'}`
-            }</span>
-          </div>
-        </div>
-      </div>
-    `;
-  }
-
-  function renderStage() {
+  function renderStage(lineSpec, restore) {
     destroyEditor();
     draft = null;
     dirty = false;
@@ -559,14 +449,19 @@ export function createWorkspace({ container, repoId, mode: initialMode, path: in
     if (!filePath || !repo.files[filePath]) {
       filePath = null;
       mode = null;
+      root.classList.remove('is-focused', 'hide-tree');
       host.innerHTML = emptyStageHtml();
       updateTree();
       return;
     }
 
-    host.innerHTML = stageHtml();
-    mountEditor();
-    reinitPreline(['dropdown', 'tooltip']);
+    editor = createFilePanel({
+      root, repo, filePath, mode, lines: lineSpec, restore, revealFolder,
+      viewHref: fileHref(repo.id, 'view', filePath),
+      editHref: fileHref(repo.id, 'edit', filePath),
+      onChange: handleEditorChange,
+      onSave: () => saveNow({ announce: true }),
+    });
     updateTree();
   }
 
@@ -591,32 +486,6 @@ export function createWorkspace({ container, repoId, mode: initialMode, path: in
     if (editor) {
       editor.destroy();
       editor = null;
-    }
-  }
-
-  function mountEditor() {
-    const host = root?.querySelector('#editor-host');
-    const file = repo.files[filePath];
-    if (!host || !file) return;
-
-    editor = createCodeView({
-      host,
-      content: file.content,
-      filePath,
-      mode,
-      onChange: handleEditorChange,
-      onSave: () => saveNow({ announce: true }),
-      onCursor: (info) => {
-        if (mode !== 'edit') return;
-        const cursorEl = root?.querySelector('#status-cursor');
-        if (cursorEl) cursorEl.textContent = `Ln ${info.line}, Col ${info.col}`;
-      },
-    });
-
-    if (mode === 'edit') {
-      window.requestAnimationFrame(() => {
-        if (!destroyed && editor) editor.focus();
-      });
     }
   }
 
@@ -703,6 +572,10 @@ export function createWorkspace({ container, repoId, mode: initialMode, path: in
   function showSpinner(title, hint) {
     const overlay = root?.querySelector('#stage-overlay');
     if (!overlay) return;
+    const area = overlay.parentElement.getBoundingClientRect();
+    const header = document.getElementById('app-header').getBoundingClientRect();
+    overlay.style.top = `${Math.max(header.bottom, area.top)}px`;
+    overlay.style.left = `${area.left}px`;
     overlay.hidden = false;
     overlay.classList.remove('is-leaving');
     overlay.setAttribute('aria-hidden', 'false');
@@ -847,7 +720,7 @@ export function createWorkspace({ container, repoId, mode: initialMode, path: in
 
   function openRenameFileModal() {
     if (!filePath) return;
-    flushDraft();
+    if (!flushDraft()) return;
     const oldPath = filePath;
     const parent = parentPath(oldPath);
     const currentName = baseName(oldPath);
@@ -901,7 +774,7 @@ export function createWorkspace({ container, repoId, mode: initialMode, path: in
   }
 
   function openDeleteFileModal() {
-    if (!filePath) return;
+    if (!filePath || !flushDraft()) return;
     const targetPath = filePath;
     const targetMode = mode === 'edit' ? 'edit' : 'view';
 
@@ -944,8 +817,7 @@ export function createWorkspace({ container, repoId, mode: initialMode, path: in
   }
 
   function openRenameFolderModal(folderPath) {
-    if (!folderPath) return;
-    flushDraft();
+    if (!folderPath || !flushDraft()) return;
     const parent = parentPath(folderPath);
     const currentName = baseName(folderPath);
 
@@ -1019,8 +891,7 @@ export function createWorkspace({ container, repoId, mode: initialMode, path: in
   }
 
   function openDeleteFolderModal(folderPath) {
-    if (!folderPath) return;
-    flushDraft();
+    if (!folderPath || !flushDraft()) return;
     const count = pathsInFolder(repoId, folderPath).length;
 
     openFormModal({
@@ -1068,7 +939,7 @@ export function createWorkspace({ container, repoId, mode: initialMode, path: in
 
   function duplicateActiveFile() {
     if (!filePath) return;
-    flushDraft();
+    if (!flushDraft()) return;
     const newPath = duplicateFile(repoId, filePath);
     if (!newPath) {
       toast('Could not duplicate this file.', 'error');
@@ -1292,8 +1163,8 @@ export function createWorkspace({ container, repoId, mode: initialMode, path: in
     handleUploads(files);
   }
 
-  function onBeforeUnload() {
-    flushDraft();
+  function onBeforeUnload(event) {
+    if (!flushDraft()) event.preventDefault();
   }
 
   function onVisibilityChange() {
@@ -1371,7 +1242,7 @@ export function createWorkspace({ container, repoId, mode: initialMode, path: in
 
   if (filePath) recordRecent(repoId, filePath);
   syncSearchInputs();
-  renderStage();
+  renderStage(lines);
   updateRepoMeta();
   reinitPreline(['dropdown', 'tooltip']);
 
@@ -1380,19 +1251,14 @@ export function createWorkspace({ container, repoId, mode: initialMode, path: in
   function setRoute(route) {
     if (destroyed) return;
 
-    let restoreScrollTop = null;
-    if (editor && route.path && route.path === filePath) {
-      try {
-        restoreScrollTop = editor.view.scrollDOM.scrollTop;
-      } catch {
-        restoreScrollTop = null;
-      }
+    const sameFile = editor && route.path && route.path === filePath;
+    if (sameFile && route.mode === mode) {
+      editor.showLines(route.lines);
+      return;
     }
 
-    flushDraft();
-    destroyEditor();
-    draft = null;
-    dirty = false;
+    const restore = sameFile ? editor.snapshot() : null;
+    if (!sameFile) window.scrollTo(0, 0);
 
     if (route.path && repo.files[route.path]) {
       filePath = route.path;
@@ -1403,23 +1269,16 @@ export function createWorkspace({ container, repoId, mode: initialMode, path: in
       mode = null;
     }
 
-    renderStage();
+    renderStage(route.lines, restore);
     updateRepoMeta();
 
-    if (restoreScrollTop !== null && editor) {
-      const scrollTop = restoreScrollTop;
-      window.requestAnimationFrame(() => {
-        if (!destroyed && editor) editor.view.scrollDOM.scrollTop = scrollTop;
-      });
-    }
-
-    if (filePath) {
-      window.requestAnimationFrame(() => {
-        if (!destroyed && root) {
-          const activeRow = root.querySelector('#file-tree .tree-row.is-active');
-          activeRow?.scrollIntoView({ block: 'nearest' });
-        }
-      });
+    const tree = root.querySelector('#file-tree');
+    const row = tree?.querySelector('.tree-row.is-active');
+    if (row) {
+      const bounds = tree.getBoundingClientRect();
+      const item = row.getBoundingClientRect();
+      if (item.top < bounds.top) tree.scrollTop += item.top - bounds.top;
+      if (item.bottom > bounds.bottom) tree.scrollTop += item.bottom - bounds.bottom;
     }
   }
 
